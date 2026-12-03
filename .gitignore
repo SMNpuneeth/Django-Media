@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Django and local data
+db.sqlite3
+db.sqlite3-*
+staticfiles/
+*.log
+local_settings.py
+
+# Preserve media folder structure while ignoring all uploaded media files
+media/*
+!media/.gitkeep
+!media/audios/
+media/audios/*
+!media/audios/.gitkeep
+!media/images/
+media/images/*
+!media/images/.gitkeep
+!media/videos/
+media/videos/*
+!media/videos/.gitkeep
+
+# Large local audio/video files (safety net against GitHub 100 MB limit)
+*.mp4
+*.mkv
+*.mpeg
+*.mpg
+*.mov
+*.avi
+*.webm
+*.mp3
+*.wav
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Test and tooling caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Editor and operating-system files
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

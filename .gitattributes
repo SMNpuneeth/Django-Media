@@ -1,0 +1,3 @@
+# Keep the GitHub language summary focused on the Python application code.
+templates/*.html linguist-detectable=false
+static/css/*.css linguist-detectable=false

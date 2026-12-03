@@ -1,0 +1,289 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if obj1 %}{{ obj1.title }} — {% endif %}Bubblegum Media Studio</title>
+    <link rel="stylesheet" href="{% static 'css/body.css' %}">
+</head>
+<body>
+    <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Toggle dark theme">
+
+    <div class="bg-blobs" aria-hidden="true">
+        <span class="blob blob-1"></span>
+        <span class="blob blob-2"></span>
+        <span class="blob blob-3"></span>
+    </div>
+
+    <header class="site-header">
+        <a href="{% url 'displaymulti' %}" class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <span></span><span></span><span></span>
+            </span>
+            <span>Bubblegum Media Studio</span>
+        </a>
+        <nav class="nav-actions" aria-label="Primary navigation">
+            <a href="{% url 'upload' %}" class="nav-link">Upload Media</a>
+            <a href="{% url 'displaymulti' %}" class="nav-link active">Media Library</a>
+            <label for="theme-toggle" class="theme-switch" title="Switch Bubblegum Light / Dark theme">
+                <span class="mode-light">Dark Mode</span>
+                <span class="mode-dark">Light Mode</span>
+            </label>
+        </nav>
+    </header>
+
+    <main class="page-container">
+        <section class="hero-banner">
+            <span class="hero-eyebrow">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                Media Showcase
+            </span>
+            <h1 class="hero-title">
+                {% if obj1 %}Now Playing: {{ obj1.title }}{% else %}Media Item Not Found{% endif %}
+            </h1>
+            <p class="hero-subtitle">
+                Dedicated playback view displaying the uploaded title, cover artwork, audio stream, and video player in high clarity.
+            </p>
+            <div class="feature-pills">
+                <span class="feature-pill pill-butter">Title</span>
+                <span class="feature-pill pill-mint">Image Preview</span>
+                <span class="feature-pill pill-pink">Audio Player</span>
+                <span class="feature-pill pill-coral">Video Player</span>
+            </div>
+        </section>
+
+        {% if messages %}
+            <div class="messages-stack">
+                {% for message in messages %}
+                    <div class="alert-banner {{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if obj1 %}
+            <section class="media-feed">
+                <article class="media-card">
+                    <div class="media-card-header">
+                        <div class="title-block">
+                            <span class="section-kicker">Media Title</span>
+                            <h2 class="media-title">{{obj1.title}}</h2>
+                        </div>
+                        <div class="media-meta">
+                            <span class="id-badge">Item #{{ obj1.id }}</span>
+                            <a href="{% url 'displaymulti' %}" class="detail-link">All Media</a>
+                        </div>
+                    </div>
+
+                    <div class="media-slots">
+                        {% if obj1.image %}
+                            <div class="media-slot">
+                                <div class="slot-header">
+                                    <span class="slot-label">Cover Image</span>
+                                    <span class="slot-badge badge-image">Image</span>
+                                </div>
+                                <div class="media-image-wrap">
+                                    <img class="media-image" src="{{obj1.image.url}}" alt="{{obj1.title}}" width="300">
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        {% if obj1.audio %}
+                            <div class="media-slot">
+                                <div class="slot-header">
+                                    <div class="audio-wave-header">
+                                        <span class="slot-label">Audio Track</span>
+                                        <span class="mini-eq" aria-hidden="true">
+                                            <span></span><span></span><span></span><span></span>
+                                        </span>
+                                    </div>
+                                    <span class="slot-badge badge-audio">Audio</span>
+                                </div>
+                                <audio class="media-audio" controls preload="metadata">
+                                    <source src="{{obj1.audio.url}}">
+                                </audio>
+                            </div>
+                        {% endif %}
+
+                        {% if obj1.video %}
+                            <div class="media-slot">
+                                <div class="slot-header">
+                                    <span class="slot-label">Video Stream</span>
+                                    <span class="slot-badge badge-video">Video</span>
+                                </div>
+                                <video class="media-video" width="320" height="240" controls preload="metadata">
+                                    <source src="{{obj1.video.url}}">
+                                </video>
+                            </div>
+                        {% endif %}
+                    </div>
+                </article>
+            </section>
+        {% else %}
+            <section class="empty-state">
+                <h2>No Media Found at This ID</h2>
+                <p>This entry may not exist yet. Upload a new title, audio, video, or image, or explore the media library.</p>
+                <a href="{% url 'upload' %}" class="btn-primary">Upload New Media</a>
+            </section>
+        {% endif %}
+    </main>
+    <script>
+        (function () {
+            const MAX_BLOB_BYTES = 250 * 1024 * 1024;
+
+            function formatTime(sec) {
+                if (!Number.isFinite(sec) || sec < 0) return "0:00";
+                const total = Math.floor(sec);
+                const hrs = Math.floor(total / 3600);
+                const mins = Math.floor((total % 3600) / 60);
+                const secs = total % 60;
+                const pad = (n) => String(n).padStart(2, "0");
+                return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
+            }
+
+            function needsBlobSeekFallback(video) {
+                if (!Number.isFinite(video.duration) || video.duration <= 0) return true;
+                if (video.seekable.length === 0) return true;
+                return video.seekable.end(0) < video.duration - 0.5;
+            }
+
+            document.querySelectorAll("video.media-video").forEach((video) => {
+                const sourceEl = video.querySelector("source");
+                const rawSrc = (sourceEl && sourceEl.getAttribute("src")) || video.currentSrc;
+                if (!rawSrc) return;
+
+                const scrubber = document.createElement("div");
+                scrubber.className = "video-scrubber";
+                scrubber.innerHTML = `
+                    <button type="button" class="scrub-play-btn">Play</button>
+                    <input type="range" class="video-seek-bar" min="0" max="100" step="0.1" value="0" aria-label="Seek video timeline">
+                    <span class="scrub-time">0:00 / 0:00</span>
+                    <span class="scrub-status">Loading...</span>
+                `;
+                video.insertAdjacentElement("afterend", scrubber);
+
+                const playBtn = scrubber.querySelector(".scrub-play-btn");
+                const seekBar = scrubber.querySelector(".video-seek-bar");
+                const timeEl = scrubber.querySelector(".scrub-time");
+                const statusEl = scrubber.querySelector(".scrub-status");
+
+                let isDragging = false;
+                let pendingSeekTime = null;
+                let blobReady = false;
+                let upgradeStarted = false;
+
+                function syncTimeUI() {
+                    const dur = Number.isFinite(video.duration) ? video.duration : 0;
+                    const cur = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+                    if (dur > 0) {
+                        seekBar.max = String(dur);
+                        if (!isDragging) {
+                            seekBar.value = String(cur);
+                        }
+                    }
+                    timeEl.textContent = `${formatTime(isDragging ? Number(seekBar.value) : cur)} / ${formatTime(dur)}`;
+                }
+
+                async function ensureSeekableBlob() {
+                    if (blobReady || upgradeStarted) return;
+                    if (!needsBlobSeekFallback(video)) {
+                        blobReady = true;
+                        statusEl.textContent = "Timeline Ready";
+                        return;
+                    }
+                    upgradeStarted = true;
+                    try {
+                        const head = await fetch(rawSrc, { method: "HEAD" });
+                        const size = Number(head.headers.get("content-length") || 0);
+                        if (size > MAX_BLOB_BYTES) {
+                            statusEl.textContent = "Buffered Seek (Large File)";
+                            return;
+                        }
+                        statusEl.textContent = "Preparing Timeline...";
+                        const resp = await fetch(rawSrc);
+                        if (!resp.ok) throw new Error("Fetch failed");
+                        const blob = await resp.blob();
+                        const blobUrl = URL.createObjectURL(blob);
+
+                        const targetTime = pendingSeekTime !== null ? pendingSeekTime : video.currentTime;
+                        const wasPlaying = !video.paused;
+
+                        if (sourceEl) sourceEl.remove();
+                        video.src = blobUrl;
+                        video.load();
+                        video.addEventListener("loadedmetadata", () => {
+                            if (Number.isFinite(targetTime) && targetTime > 0 && targetTime <= video.duration) {
+                                video.currentTime = targetTime;
+                            }
+                            pendingSeekTime = null;
+                            blobReady = true;
+                            statusEl.textContent = "Timeline Ready";
+                            syncTimeUI();
+                            if (wasPlaying) video.play().catch(() => {});
+                        }, { once: true });
+                    } catch {
+                        statusEl.textContent = "Standard Playback";
+                    }
+                }
+
+                playBtn.addEventListener("click", () => {
+                    if (video.paused) {
+                        video.play().catch(() => {});
+                    } else {
+                        video.pause();
+                    }
+                });
+
+                video.addEventListener("play", () => {
+                    playBtn.textContent = "Pause";
+                    ensureSeekableBlob();
+                });
+
+                video.addEventListener("pause", () => {
+                    playBtn.textContent = "Play";
+                });
+
+                video.addEventListener("loadedmetadata", () => {
+                    syncTimeUI();
+                    if (!needsBlobSeekFallback(video)) {
+                        blobReady = true;
+                        statusEl.textContent = "Timeline Ready";
+                    } else {
+                        ensureSeekableBlob();
+                    }
+                });
+
+                video.addEventListener("timeupdate", syncTimeUI);
+
+                seekBar.addEventListener("pointerdown", () => {
+                    isDragging = true;
+                    ensureSeekableBlob();
+                });
+
+                seekBar.addEventListener("input", () => {
+                    isDragging = true;
+                    const target = Number(seekBar.value);
+                    pendingSeekTime = target;
+                    syncTimeUI();
+                    if (blobReady || !needsBlobSeekFallback(video)) {
+                        video.currentTime = target;
+                    }
+                });
+
+                seekBar.addEventListener("change", () => {
+                    const target = Number(seekBar.value);
+                    pendingSeekTime = target;
+                    isDragging = false;
+                    if (blobReady || !needsBlobSeekFallback(video)) {
+                        video.currentTime = target;
+                        pendingSeekTime = null;
+                    } else {
+                        ensureSeekableBlob();
+                    }
+                    syncTimeUI();
+                });
+            });
+        })();
+    </script>
+</body>
+</html>
