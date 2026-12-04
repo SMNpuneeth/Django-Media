@@ -51,6 +51,14 @@
             </div>
         </section>
 
+        {% if messages %}
+            <div class="messages-stack">
+                {% for message in messages %}
+                    <div class="alert-banner {{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
         <section class="upload-layout">
             <div class="upload-card">
                 <div class="upload-card-head">
@@ -88,7 +96,7 @@
                             <span class="field-tag tag-video">Video</span>
                         </div>
                         <p class="field-hint">Upload a music video, clip, or recording (MP4, MKV, WEBM).</p>
-                        <input id="id_video" class="file-input" type="file" name="video" accept="video/*">
+                        <input id="id_video" class="file-input" type="file" name="video" accept="video/*,.mkv">
                     </div>
 
                     <div class="field-card field-full">
