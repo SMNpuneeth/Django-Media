@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from .models import youtube
 
@@ -42,7 +42,7 @@ def deletemedia(request, id):
         messages.success(request, 'Media item deleted successfully.')
     except youtube.DoesNotExist:
         messages.error(request, 'The requested media item was not found.')
-    return render(request, 'displaymulti.html', {'obj1': youtube.objects.all()})
+    return redirect('displaymulti')
 
 def updatemedia(request, id):
     try:
@@ -57,7 +57,8 @@ def updatemedia(request, id):
         video = request.FILES.get('video')
         image = request.FILES.get('image')
 
-        obj.title = title
+        if title:
+            obj.title = title
         if audio:
             obj.audio = audio
         if video:
@@ -66,4 +67,5 @@ def updatemedia(request, id):
             obj.image = image
         obj.save()
         messages.success(request, 'Media item updated successfully.')
+        return redirect('displaymulti')
     return render(request, 'update.html', {'obj1': obj})

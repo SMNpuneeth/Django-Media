@@ -1,137 +1,108 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if obj1 %}{{ obj1.title }} — {% endif %}Bubblegum Media Studio</title>
-    <link rel="stylesheet" href="{% static 'css/body.css' %}">
-</head>
-<body>
-    <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Toggle dark theme">
+{% extends 'index.html' %}
 
-    <div class="bg-blobs" aria-hidden="true">
-        <span class="blob blob-1"></span>
-        <span class="blob blob-2"></span>
-        <span class="blob blob-3"></span>
-    </div>
+{% block title %}{% if obj1 %}{{ obj1.title }} — {% endif %}Bubblegum Media Studio{% endblock %}
 
-    <header class="site-header">
-        <a href="{% url 'displaymulti' %}" class="brand">
-            <span class="brand-mark" aria-hidden="true">
-                <span></span><span></span><span></span>
-            </span>
-            <span>Bubblegum Media Studio</span>
-        </a>
-        <nav class="nav-actions" aria-label="Primary navigation">
-            <a href="{% url 'upload' %}" class="nav-link">Upload Media</a>
-            <a href="{% url 'displaymulti' %}" class="nav-link active">Media Library</a>
-            <label for="theme-toggle" class="theme-switch" title="Switch Bubblegum Light / Dark theme">
-                <span class="mode-light">Dark Mode</span>
-                <span class="mode-dark">Light Mode</span>
-            </label>
-        </nav>
-    </header>
+{% block content %}
+    <section class="hero-banner">
+        <span class="hero-eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Media Showcase
+        </span>
+        <h1 class="hero-title">
+            {% if obj1 %}Now Playing: {{ obj1.title }}{% else %}Media Item Not Found{% endif %}
+        </h1>
+        <p class="hero-subtitle">
+            Dedicated playback view displaying the uploaded title, cover artwork, audio stream, and video player in high clarity.
+        </p>
+        <div class="feature-pills">
+            <span class="feature-pill pill-butter">Title</span>
+            <span class="feature-pill pill-mint">Image Preview</span>
+            <span class="feature-pill pill-pink">Audio Player</span>
+            <span class="feature-pill pill-coral">Video Player</span>
+        </div>
+    </section>
 
-    <main class="page-container">
-        <section class="hero-banner">
-            <span class="hero-eyebrow">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                Media Showcase
-            </span>
-            <h1 class="hero-title">
-                {% if obj1 %}Now Playing: {{ obj1.title }}{% else %}Media Item Not Found{% endif %}
-            </h1>
-            <p class="hero-subtitle">
-                Dedicated playback view displaying the uploaded title, cover artwork, audio stream, and video player in high clarity.
-            </p>
-            <div class="feature-pills">
-                <span class="feature-pill pill-butter">Title</span>
-                <span class="feature-pill pill-mint">Image Preview</span>
-                <span class="feature-pill pill-pink">Audio Player</span>
-                <span class="feature-pill pill-coral">Video Player</span>
-            </div>
+    {% if messages %}
+        <div class="messages-stack">
+            {% for message in messages %}
+                <div class="alert-banner {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if obj1 %}
+        <section class="media-feed">
+            <article class="media-card">
+                <div class="media-card-header">
+                    <div class="title-block">
+                        <span class="section-kicker">Media Title</span>
+                        <h2 class="media-title">{{obj1.title}}</h2>
+                    </div>
+                    <div class="media-meta">
+                        <span class="id-badge">Item #{{ obj1.id }}</span>
+                        <a href="{% url 'displaymulti' %}" class="detail-link">All Media</a>
+                        <a href="{% url 'updatemedia' obj1.id %}" class="edit-link">Update</a>
+                        <form method="post" action="{% url 'deletemedia' obj1.id %}" class="inline-action-form" onsubmit="return confirm('Delete this media item?');">
+                            {% csrf_token %}
+                            <button type="submit" class="delete-btn">Delete</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="media-slots">
+                    {% if obj1.image %}
+                        <div class="media-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Cover Image</span>
+                                <span class="slot-badge badge-image">Image</span>
+                            </div>
+                            <div class="media-image-wrap">
+                                <img class="media-image" src="{{obj1.image.url}}" alt="{{obj1.title}}" width="300">
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if obj1.audio %}
+                        <div class="media-slot">
+                            <div class="slot-header">
+                                <div class="audio-wave-header">
+                                    <span class="slot-label">Audio Track</span>
+                                    <span class="mini-eq" aria-hidden="true">
+                                        <span></span><span></span><span></span><span></span>
+                                    </span>
+                                </div>
+                                <span class="slot-badge badge-audio">Audio</span>
+                            </div>
+                            <audio class="media-audio" controls preload="metadata">
+                                <source src="{{obj1.audio.url}}">
+                            </audio>
+                        </div>
+                    {% endif %}
+
+                    {% if obj1.video %}
+                        <div class="media-slot">
+                            <div class="slot-header">
+                                <span class="slot-label">Video Stream</span>
+                                <span class="slot-badge badge-video">Video</span>
+                            </div>
+                            <video class="media-video" width="320" height="240" controls preload="metadata">
+                                <source src="{{obj1.video.url}}">
+                            </video>
+                        </div>
+                    {% endif %}
+                </div>
+            </article>
         </section>
+    {% else %}
+        <section class="empty-state">
+            <h2>No Media Found at This ID</h2>
+            <p>This entry may not exist yet. Upload a new title, audio, video, or image, or explore the media library.</p>
+            <a href="{% url 'upload' %}" class="btn-primary">Upload New Media</a>
+        </section>
+    {% endif %}
+{% endblock %}
 
-        {% if messages %}
-            <div class="messages-stack">
-                {% for message in messages %}
-                    <div class="alert-banner {{ message.tags }}">{{ message }}</div>
-                {% endfor %}
-            </div>
-        {% endif %}
-
-        {% if obj1 %}
-            <section class="media-feed">
-                <article class="media-card">
-                    <div class="media-card-header">
-                        <div class="title-block">
-                            <span class="section-kicker">Media Title</span>
-                            <h2 class="media-title">{{obj1.title}}</h2>
-                        </div>
-                        <div class="media-meta">
-                            <span class="id-badge">Item #{{ obj1.id }}</span>
-                            <a href="{% url 'displaymulti' %}" class="detail-link">All Media</a>
-                            <a href="{% url 'updatemedia' obj1.id %}" class="edit-link">Update</a>
-                            <form method="post" action="{% url 'deletemedia' obj1.id %}" class="inline-action-form" onsubmit="return confirm('Delete this media item?');">
-                                {% csrf_token %}
-                                <button type="submit" class="delete-btn">Delete</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div class="media-slots">
-                        {% if obj1.image %}
-                            <div class="media-slot">
-                                <div class="slot-header">
-                                    <span class="slot-label">Cover Image</span>
-                                    <span class="slot-badge badge-image">Image</span>
-                                </div>
-                                <div class="media-image-wrap">
-                                    <img class="media-image" src="{{obj1.image.url}}" alt="{{obj1.title}}" width="300">
-                                </div>
-                            </div>
-                        {% endif %}
-
-                        {% if obj1.audio %}
-                            <div class="media-slot">
-                                <div class="slot-header">
-                                    <div class="audio-wave-header">
-                                        <span class="slot-label">Audio Track</span>
-                                        <span class="mini-eq" aria-hidden="true">
-                                            <span></span><span></span><span></span><span></span>
-                                        </span>
-                                    </div>
-                                    <span class="slot-badge badge-audio">Audio</span>
-                                </div>
-                                <audio class="media-audio" controls preload="metadata">
-                                    <source src="{{obj1.audio.url}}">
-                                </audio>
-                            </div>
-                        {% endif %}
-
-                        {% if obj1.video %}
-                            <div class="media-slot">
-                                <div class="slot-header">
-                                    <span class="slot-label">Video Stream</span>
-                                    <span class="slot-badge badge-video">Video</span>
-                                </div>
-                                <video class="media-video" width="320" height="240" controls preload="metadata">
-                                    <source src="{{obj1.video.url}}">
-                                </video>
-                            </div>
-                        {% endif %}
-                    </div>
-                </article>
-            </section>
-        {% else %}
-            <section class="empty-state">
-                <h2>No Media Found at This ID</h2>
-                <p>This entry may not exist yet. Upload a new title, audio, video, or image, or explore the media library.</p>
-                <a href="{% url 'upload' %}" class="btn-primary">Upload New Media</a>
-            </section>
-        {% endif %}
-    </main>
+{% block scripts %}
     <script>
         (function () {
             const MAX_BLOB_BYTES = 250 * 1024 * 1024;
@@ -290,5 +261,4 @@
             });
         })();
     </script>
-</body>
-</html>
+{% endblock %}

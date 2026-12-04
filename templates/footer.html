@@ -1,0 +1,357 @@
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <strong>Bubblegum Media Studio</strong>
+            <p>Upload, stream, update, and manage titles, cover artwork, audio tracks, and video clips.</p>
+        </div>
+
+        <nav class="footer-links" aria-label="Footer navigation">
+            <a href="{% url 'upload' %}" class="footer-link">Upload Media</a>
+            <a href="{% url 'displaymulti' %}" class="footer-link">Media Library</a>
+            <a href="/admin/" class="footer-link">Admin</a>
+            <a href="#top" class="footer-link footer-top-btn">Back to Top</a>
+        </nav>
+    </div>
+</footer>
+
+<script>
+    (function () {
+        const THEME_KEY = "bubblegum-theme";
+        const themeToggle = document.getElementById("theme-toggle");
+
+        if (themeToggle) {
+            try {
+                if (localStorage.getItem(THEME_KEY) === "dark") {
+                    themeToggle.checked = true;
+                }
+            } catch {}
+        }
+
+        const dock = document.querySelector("[data-mn-dock]");
+        if (!dock) return;
+
+        const svg = dock.querySelector(".mn-svg");
+        const path = dock.querySelector(".mn-path");
+        const bead = dock.querySelector(".mn-bead");
+        const tablist = dock.querySelector(".mn-tablist");
+        const tabs = Array.from(dock.querySelectorAll(".mn-tab"));
+        const stopPlateHi = dock.querySelector('[data-mn-stop="plateHi"]');
+        const stopPlateLo = dock.querySelector('[data-mn-stop="plateLo"]');
+        const stopsRim = dock.querySelectorAll('[data-mn-stop="rim"]');
+
+        const PALETTE = {
+            light: {
+                plateHi: "#fff9ec",
+                plateLo: "#fdedc9",
+                rim: "#d04f99",
+                rimHi: "0.95",
+                rimLo: "0.45",
+                iconOff: "#7a7a7a",
+                iconOn: "#362936",
+            },
+            dark: {
+                plateHi: "#243b47",
+                plateLo: "#1c2e38",
+                rim: "#50afb6",
+                rimHi: "0.9",
+                rimLo: "0.35",
+                iconOff: "#e4a2b1",
+                iconOn: "#12242e",
+            },
+        };
+
+        const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+        const smooth = (t) => t * t * (3 - 2 * t);
+        const reach = (s, rb, by) => Math.sqrt(Math.max((s + rb) ** 2 - (s - by) ** 2, 1));
+        const hexRgb = (s) => {
+            const h = s.trim().replace("#", "");
+            const n = parseInt(h.length === 3 ? h.replace(/./g, "$&$&") : h, 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        };
+        const mixRgb = (a, b, t) =>
+            `${Math.round(a[0] + (b[0] - a[0]) * t)} ${Math.round(a[1] + (b[1] - a[1]) * t)} ${Math.round(a[2] + (b[2] - a[2]) * t)}`;
+
+        function socketPath(g, bx, rb, sL, sR) {
+            const { W, H, R } = g;
+            const by = 0;
+            const wing = (s, side) => {
+                const L = s + rb;
+                const sx = bx + side * reach(s, rb, by);
+                return { sx, tx: sx + ((bx - sx) / L) * s, ty: s + ((by - s) / L) * s };
+            };
+            const A = wing(sL, -1);
+            const B = wing(sR, 1);
+            const a0 = Math.atan2(A.ty - by, A.tx - bx);
+            const a1 = Math.atan2(B.ty - by, B.tx - bx);
+            let sweep = ((a0 - a1) * 180) / Math.PI;
+            while (sweep < 0) sweep += 360;
+            const large = sweep > 180 ? 1 : 0;
+            const n = (v) => v.toFixed(2);
+            return (
+                `M0 ${n(R)}A${n(R)} ${n(R)} 0 0 1 ${n(R)} 0` +
+                `L${n(clamp(A.sx, R, W - R))} 0` +
+                `A${n(sL)} ${n(sL)} 0 0 1 ${n(A.tx)} ${n(A.ty)}` +
+                `A${n(rb)} ${n(rb)} 0 ${large} 0 ${n(B.tx)} ${n(B.ty)}` +
+                `A${n(sR)} ${n(sR)} 0 0 1 ${n(clamp(B.sx, R, W - R))} 0` +
+                `L${n(W - R)} 0A${n(R)} ${n(R)} 0 0 1 ${n(W)} ${n(R)}` +
+                `L${n(W)} ${n(H - R)}A${n(R)} ${n(R)} 0 0 1 ${n(W - R)} ${n(H)}` +
+                `L${n(R)} ${n(H)}A${n(R)} ${n(R)} 0 0 1 0 ${n(H - R)}Z`
+            );
+        }
+
+        const geo = { W: 0, H: 0, R: 17, D: 56, RB: 34, S: 12, slots: [], span: 80 };
+        const sim = { x: 0, v: 0, target: 0, dragging: false, raf: 0, last: 0 };
+        const drag = { pid: -1, startX: 0, suppress: false };
+        const STIFFNESS = 140;
+        const LIQUID = 1;
+
+        let current = clamp(Number(dock.dataset.activeIndex || 0), 0, tabs.length - 1);
+        let accents = [];
+
+        const isDark = () => Boolean(themeToggle && themeToggle.checked);
+        const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        function applyPalette() {
+            const mode = isDark() ? "dark" : "light";
+            const pal = PALETTE[mode];
+            if (stopPlateHi) stopPlateHi.setAttribute("stop-color", pal.plateHi);
+            if (stopPlateLo) stopPlateLo.setAttribute("stop-color", pal.plateLo);
+            if (stopsRim[0]) {
+                stopsRim[0].setAttribute("stop-color", pal.rim);
+                stopsRim[0].setAttribute("stop-opacity", pal.rimHi);
+            }
+            if (stopsRim[1]) {
+                stopsRim[1].setAttribute("stop-color", pal.rim);
+                stopsRim[1].setAttribute("stop-opacity", pal.rimLo);
+            }
+            dock.style.setProperty("--mn-icon-off", pal.iconOff);
+            dock.style.setProperty("--mn-icon-on", pal.iconOn);
+            accents = tabs.map((tab) => {
+                const hex = mode === "dark" ? tab.dataset.accentDark : tab.dataset.accentLight;
+                tab.style.setProperty("--mn-tab-accent", hex || "#d04f99");
+                return hexRgb(hex || "#d04f99");
+            });
+            paint();
+        }
+
+        function paint() {
+            if (!path || !bead || !geo.slots.length) return;
+            const q = clamp(sim.v / 1100, -1, 1) * (sim.dragging ? 0.5 : 1) * LIQUID;
+            const mag = Math.abs(q);
+            const sL = clamp(geo.S * (1 + 0.06 * mag + 0.4 * q), geo.S * 0.55, geo.S * 2.1);
+            const sR = clamp(geo.S * (1 + 0.06 * mag - 0.4 * q), geo.S * 0.55, geo.S * 2.1);
+            path.setAttribute("d", socketPath(geo, sim.x, geo.RB, sL, sR));
+
+            const sx = 1 + 0.06 * Math.min(mag, 1);
+            bead.style.transform = `translate3d(${sim.x.toFixed(2)}px,0,0) scale(${sx.toFixed(3)},${(1 / sx).toFixed(3)})`;
+
+            let near = 0;
+            let nd = Infinity;
+            geo.slots.forEach((slot, i) => {
+                const dx = Math.abs(sim.x - slot);
+                if (dx < nd) {
+                    nd = dx;
+                    near = i;
+                }
+                tabs[i].style.setProperty("--mn-t", smooth(clamp(1 - dx / (geo.span * 0.55), 0, 1)).toFixed(3));
+            });
+
+            const side = sim.x >= geo.slots[near] ? 1 : -1;
+            const other = clamp(near + side, 0, geo.slots.length - 1);
+            const t = other === near ? 0 : clamp(Math.abs(sim.x - geo.slots[near]) / geo.span, 0, 1);
+            if (accents[near] && accents[other]) {
+                dock.style.setProperty("--mn-glow", mixRgb(accents[near], accents[other], t));
+            }
+        }
+
+        function loop(now) {
+            sim.raf = 0;
+            const dt = Math.min((now - sim.last) / 1000, 1 / 30);
+            sim.last = now;
+            const K = sim.dragging ? 900 : STIFFNESS;
+            const C = 2 * Math.sqrt(K);
+            let step = dt;
+            while (step > 0) {
+                const h = Math.min(step, 1 / 240);
+                sim.v += (-K * (sim.x - sim.target) - C * sim.v) * h;
+                sim.x += sim.v * h;
+                step -= h;
+            }
+            if (Math.abs(sim.x - sim.target) > 0.05 || Math.abs(sim.v) > 0.6 || sim.dragging) {
+                paint();
+                sim.raf = requestAnimationFrame(loop);
+            } else {
+                sim.x = sim.target;
+                sim.v = 0;
+                paint();
+            }
+        }
+
+        function run() {
+            if (sim.raf) return;
+            sim.last = performance.now();
+            sim.raf = requestAnimationFrame(loop);
+        }
+
+        function jumpTo(to, animate) {
+            sim.target = to;
+            if (!animate || (reduced() && !sim.dragging)) {
+                sim.x = to;
+                sim.v = 0;
+                paint();
+                return;
+            }
+            run();
+        }
+
+        function measure() {
+            const r = dock.getBoundingClientRect();
+            const W = Math.round(r.width);
+            const H = Math.round(r.height);
+            if (W < 40 || H < 30) return false;
+            geo.slots = tabs.map((tab) => {
+                const b = tab.getBoundingClientRect();
+                return b.left - r.left + b.width / 2;
+            });
+            geo.span = geo.slots.length > 1 ? geo.slots[1] - geo.slots[0] : W;
+            geo.W = W;
+            geo.H = H;
+            geo.R = clamp(H * 0.2, 13, 20);
+            let D = Math.min(H * 0.68, geo.span * 0.78);
+            const room = geo.slots[0] - geo.R - 6;
+            for (let i = 0; i < 3; i++) {
+                const hw = reach(D * 0.22, D / 2 + 6, 0);
+                if (hw <= room) break;
+                D *= room / hw;
+            }
+            geo.D = Math.max(Math.round(D), 30);
+            geo.S = geo.D * 0.22;
+            geo.RB = geo.D / 2 + 6;
+            svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+            dock.style.setProperty("--mn-bead", `${geo.D}px`);
+            dock.style.setProperty("--mn-rise", `${(H / 2).toFixed(1)}px`);
+            dock.style.setProperty("--mn-r", `${geo.R.toFixed(1)}px`);
+            return true;
+        }
+
+        function activateTab(i, shouldNavigate, focus) {
+            const next = (i + tabs.length) % tabs.length;
+            const tab = tabs[next];
+            current = next;
+            tabs.forEach((t, idx) => {
+                t.setAttribute("aria-selected", idx === next ? "true" : "false");
+                t.setAttribute("tabindex", idx === next ? "0" : "-1");
+            });
+            if (geo.slots[next] !== undefined) {
+                jumpTo(geo.slots[next], true);
+            }
+            if (focus) tab.focus();
+
+            if (tab.dataset.action === "theme" && themeToggle) {
+                themeToggle.checked = !themeToggle.checked;
+                try {
+                    localStorage.setItem(THEME_KEY, themeToggle.checked ? "dark" : "light");
+                } catch {}
+                applyPalette();
+                return;
+            }
+
+            if (shouldNavigate && tab.dataset.href) {
+                const targetUrl = tab.dataset.href;
+                if (window.location.pathname !== targetUrl) {
+                    const delay = reduced() ? 0 : 210;
+                    window.setTimeout(() => {
+                        window.location.href = targetUrl;
+                    }, delay);
+                }
+            }
+        }
+
+        function layout() {
+            if (!measure()) return;
+            if (sim.raf) cancelAnimationFrame(sim.raf);
+            sim.raf = 0;
+            sim.x = sim.target = geo.slots[current];
+            sim.v = 0;
+            applyPalette();
+            bead.style.opacity = "1";
+        }
+
+        layout();
+        if (window.ResizeObserver) {
+            new ResizeObserver(layout).observe(dock);
+        } else {
+            window.addEventListener("resize", layout);
+        }
+
+        if (themeToggle) {
+            themeToggle.addEventListener("change", () => {
+                try {
+                    localStorage.setItem(THEME_KEY, themeToggle.checked ? "dark" : "light");
+                } catch {}
+                applyPalette();
+            });
+        }
+
+        tabs.forEach((tab, i) => {
+            tab.setAttribute("tabindex", i === current ? "0" : "-1");
+            tab.addEventListener("click", () => {
+                if (!drag.suppress) activateTab(i, true, false);
+            });
+        });
+
+        tablist.addEventListener("keydown", (e) => {
+            const map = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+            let next = null;
+            if (map[e.key] !== undefined) next = current + map[e.key];
+            else if (e.key === "Home") next = 0;
+            else if (e.key === "End") next = tabs.length - 1;
+            if (next === null) return;
+            e.preventDefault();
+            activateTab(next, false, true);
+        });
+
+        dock.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0 && e.pointerType === "mouse") return;
+            drag = { pid: e.pointerId, startX: e.clientX, suppress: false };
+        });
+
+        dock.addEventListener("pointermove", (e) => {
+            if (e.pointerId !== drag.pid) return;
+            if (!sim.dragging && Math.abs(e.clientX - drag.startX) < 7) return;
+            if (!sim.dragging) {
+                sim.dragging = true;
+                drag.suppress = true;
+                dock.dataset.dragging = "";
+                dock.setPointerCapture(drag.pid);
+            }
+            e.preventDefault();
+            sim.target = clamp(e.clientX - dock.getBoundingClientRect().left, geo.slots[0], geo.slots[geo.slots.length - 1]);
+            run();
+        });
+
+        function releaseDrag(e) {
+            if (e.pointerId !== drag.pid) return;
+            drag.pid = -1;
+            if (!sim.dragging) return;
+            sim.dragging = false;
+            delete dock.dataset.dragging;
+            let near = 0;
+            let nd = Infinity;
+            geo.slots.forEach((slot, i) => {
+                const dist = Math.abs(sim.target - slot);
+                if (dist < nd) {
+                    nd = dist;
+                    near = i;
+                }
+            });
+            activateTab(near, true, false);
+            window.setTimeout(() => {
+                drag.suppress = false;
+            }, 0);
+        }
+
+        dock.addEventListener("pointerup", releaseDrag);
+        dock.addEventListener("pointercancel", releaseDrag);
+    })();
+</script>

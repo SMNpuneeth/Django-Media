@@ -1,175 +1,142 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if obj1 %}Update {{ obj1.title }} — {% else %}Item Not Found — {% endif %}Bubblegum Media Studio</title>
-    <link rel="stylesheet" href="{% static 'css/body.css' %}">
-</head>
-<body>
-    <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Toggle dark theme">
+{% extends 'index.html' %}
 
-    <div class="bg-blobs" aria-hidden="true">
-        <span class="blob blob-1"></span>
-        <span class="blob blob-2"></span>
-        <span class="blob blob-3"></span>
-    </div>
+{% block title %}{% if obj1 %}Update {{ obj1.title }} — {% else %}Item Not Found — {% endif %}Bubblegum Media Studio{% endblock %}
 
-    <header class="site-header">
-        <a href="{% url 'displaymulti' %}" class="brand">
-            <span class="brand-mark" aria-hidden="true">
-                <span></span><span></span><span></span>
-            </span>
-            <span>Bubblegum Media Studio</span>
-        </a>
-        <nav class="nav-actions" aria-label="Primary navigation">
-            <a href="{% url 'upload' %}" class="nav-link">Upload Media</a>
-            <a href="{% url 'displaymulti' %}" class="nav-link active">Media Library</a>
-            <label for="theme-toggle" class="theme-switch" title="Switch Bubblegum Light / Dark theme">
-                <span class="mode-light">Dark Mode</span>
-                <span class="mode-dark">Light Mode</span>
-            </label>
-        </nav>
-    </header>
+{% block content %}
+    <section class="hero-banner">
+        <span class="hero-eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Media Editor
+        </span>
+        <h1 class="hero-title">
+            {% if obj1 %}Update: {{ obj1.title }}{% else %}Media Item Not Found{% endif %}
+        </h1>
+        <p class="hero-subtitle">
+            {% if obj1 %}
+                Edit the media title or replace the cover image, audio track, and video clip. Any file field left empty keeps its current upload.
+            {% else %}
+                The media entry you tried to update could not be found. It may have been deleted.
+            {% endif %}
+        </p>
+        <div class="feature-pills">
+            <span class="feature-pill pill-butter">Edit Title</span>
+            <span class="feature-pill pill-mint">Replace Image</span>
+            <span class="feature-pill pill-pink">Replace Audio</span>
+            <span class="feature-pill pill-coral">Replace Video</span>
+        </div>
+    </section>
 
-    <main class="page-container">
-        <section class="hero-banner">
-            <span class="hero-eyebrow">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                Media Editor
-            </span>
-            <h1 class="hero-title">
-                {% if obj1 %}Update: {{ obj1.title }}{% else %}Media Item Not Found{% endif %}
-            </h1>
-            <p class="hero-subtitle">
-                {% if obj1 %}
-                    Edit the media title or replace the cover image, audio track, and video clip. Any file field left empty keeps its current upload.
-                {% else %}
-                    The media entry you tried to update could not be found. It may have been deleted.
-                {% endif %}
-            </p>
-            <div class="feature-pills">
-                <span class="feature-pill pill-butter">Edit Title</span>
-                <span class="feature-pill pill-mint">Replace Image</span>
-                <span class="feature-pill pill-pink">Replace Audio</span>
-                <span class="feature-pill pill-coral">Replace Video</span>
+    {% if messages %}
+        <div class="messages-stack">
+            {% for message in messages %}
+                <div class="alert-banner {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if obj1 %}
+        <section class="upload-layout">
+            <div class="upload-card">
+                <div class="upload-card-head">
+                    <div>
+                        <h2>Update Media Entry #{{ obj1.id }}</h2>
+                        <p>Modify the title or choose new files below, then save your changes.</p>
+                    </div>
+                    <span class="field-tag">POST / Update Entry</span>
+                </div>
+
+                <form method="post" action="{% url 'updatemedia' obj1.id %}" enctype="multipart/form-data" class="upload-form">
+                    {% csrf_token %}
+
+                    <div class="field-card field-full">
+                        <div class="field-top">
+                            <label for="id_title" class="field-label">Media Title</label>
+                            <span class="field-tag">Title</span>
+                        </div>
+                        <p class="field-hint">Update the display title for this media item.</p>
+                        <input id="id_title" class="text-input" type="text" name="title" value="{{ obj1.title|default_if_none:'' }}" placeholder="Enter media title" required>
+                    </div>
+
+                    <div class="field-card">
+                        <div class="field-top">
+                            <label for="id_audio" class="field-label">Audio File</label>
+                            <span class="field-tag tag-audio">Audio</span>
+                        </div>
+                        <p class="field-hint">Leave blank to keep existing audio, or pick a new file (MP3, MPEG, WAV).</p>
+                        {% if obj1.audio %}
+                            <div class="current-media-preview">
+                                <span class="preview-caption">Current Audio</span>
+                                <audio class="media-audio" controls preload="metadata">
+                                    <source src="{{ obj1.audio.url }}">
+                                </audio>
+                            </div>
+                        {% endif %}
+                        <input id="id_audio" class="file-input" type="file" name="audio" accept="audio/*">
+                    </div>
+
+                    <div class="field-card">
+                        <div class="field-top">
+                            <label for="id_video" class="field-label">Video File</label>
+                            <span class="field-tag tag-video">Video</span>
+                        </div>
+                        <p class="field-hint">Leave blank to keep existing video, or pick a new file (MP4, MKV, WEBM).</p>
+                        {% if obj1.video %}
+                            <div class="current-media-preview">
+                                <span class="preview-caption">Current Video</span>
+                                <video class="media-video update-preview-video" controls preload="metadata">
+                                    <source src="{{ obj1.video.url }}">
+                                </video>
+                            </div>
+                        {% endif %}
+                        <input id="id_video" class="file-input" type="file" name="video" accept="video/*,.mkv">
+                    </div>
+
+                    <div class="field-card field-full">
+                        <div class="field-top">
+                            <label for="id_image" class="field-label">Cover Image / Thumbnail</label>
+                            <span class="field-tag tag-image">Image</span>
+                        </div>
+                        <p class="field-hint">Leave blank to keep existing image, or choose a replacement (PNG, JPG, WEBP).</p>
+                        {% if obj1.image %}
+                            <div class="current-media-preview">
+                                <span class="preview-caption">Current Cover Image</span>
+                                <div class="media-image-wrap update-preview-wrap">
+                                    <img class="media-image update-preview-img" src="{{ obj1.image.url }}" alt="{{ obj1.title }}">
+                                </div>
+                            </div>
+                        {% endif %}
+                        <input id="id_image" class="file-input" type="file" name="image" accept="image/*">
+                    </div>
+
+                    <div class="form-actions">
+                        <div class="action-group">
+                            <a href="{% url 'displaymulti' %}" class="btn-secondary">Back to Library</a>
+                            <a href="{% url 'display' obj1.id %}" class="edit-link">Open Showcase</a>
+                        </div>
+                        <button type="submit" class="btn-primary">Save Changes</button>
+                    </div>
+                </form>
+
+                <div class="danger-zone">
+                    <div class="danger-copy">
+                        <strong>Remove this entry</strong>
+                        <span>Permanently delete this media record from your library.</span>
+                    </div>
+                    <form method="post" action="{% url 'deletemedia' obj1.id %}" class="inline-action-form" onsubmit="return confirm('Delete this media item permanently?');">
+                        {% csrf_token %}
+                        <button type="submit" class="delete-btn">Delete Media</button>
+                    </form>
+                </div>
             </div>
         </section>
-
-        {% if messages %}
-            <div class="messages-stack">
-                {% for message in messages %}
-                    <div class="alert-banner {{ message.tags }}">{{ message }}</div>
-                {% endfor %}
+    {% else %}
+        <section class="empty-state">
+            <h2>Cannot Update Missing Media</h2>
+            <p>No media item exists for this ID. Return to the library or upload a new item.</p>
+            <div class="action-group center-actions">
+                <a href="{% url 'displaymulti' %}" class="btn-secondary">Back to Library</a>
+                <a href="{% url 'upload' %}" class="btn-primary">Upload New Media</a>
             </div>
-        {% endif %}
-
-        {% if obj1 %}
-            <section class="upload-layout">
-                <div class="upload-card">
-                    <div class="upload-card-head">
-                        <div>
-                            <h2>Update Media Entry #{{ obj1.id }}</h2>
-                            <p>Modify the title or choose new files below, then save your changes.</p>
-                        </div>
-                        <span class="field-tag">POST / Update Entry</span>
-                    </div>
-
-                    <form method="post" action="{% url 'updatemedia' obj1.id %}" enctype="multipart/form-data" class="upload-form">
-                        {% csrf_token %}
-
-                        <div class="field-card field-full">
-                            <div class="field-top">
-                                <label for="id_title" class="field-label">Media Title</label>
-                                <span class="field-tag">Title</span>
-                            </div>
-                            <p class="field-hint">Update the display title for this media item.</p>
-                            <input id="id_title" class="text-input" type="text" name="title" value="{{ obj1.title|default_if_none:'' }}" placeholder="Enter media title" required>
-                        </div>
-
-                        <div class="field-card">
-                            <div class="field-top">
-                                <label for="id_audio" class="field-label">Audio File</label>
-                                <span class="field-tag tag-audio">Audio</span>
-                            </div>
-                            <p class="field-hint">Leave blank to keep existing audio, or pick a new file (MP3, MPEG, WAV).</p>
-                            {% if obj1.audio %}
-                                <div class="current-media-preview">
-                                    <span class="preview-caption">Current Audio</span>
-                                    <audio class="media-audio" controls preload="metadata">
-                                        <source src="{{ obj1.audio.url }}">
-                                    </audio>
-                                </div>
-                            {% endif %}
-                            <input id="id_audio" class="file-input" type="file" name="audio" accept="audio/*">
-                        </div>
-
-                        <div class="field-card">
-                            <div class="field-top">
-                                <label for="id_video" class="field-label">Video File</label>
-                                <span class="field-tag tag-video">Video</span>
-                            </div>
-                            <p class="field-hint">Leave blank to keep existing video, or pick a new file (MP4, MKV, WEBM).</p>
-                            {% if obj1.video %}
-                                <div class="current-media-preview">
-                                    <span class="preview-caption">Current Video</span>
-                                    <video class="media-video update-preview-video" controls preload="metadata">
-                                        <source src="{{ obj1.video.url }}">
-                                    </video>
-                                </div>
-                            {% endif %}
-                            <input id="id_video" class="file-input" type="file" name="video" accept="video/*,.mkv">
-                        </div>
-
-                        <div class="field-card field-full">
-                            <div class="field-top">
-                                <label for="id_image" class="field-label">Cover Image / Thumbnail</label>
-                                <span class="field-tag tag-image">Image</span>
-                            </div>
-                            <p class="field-hint">Leave blank to keep existing image, or choose a replacement (PNG, JPG, WEBP).</p>
-                            {% if obj1.image %}
-                                <div class="current-media-preview">
-                                    <span class="preview-caption">Current Cover Image</span>
-                                    <div class="media-image-wrap update-preview-wrap">
-                                        <img class="media-image update-preview-img" src="{{ obj1.image.url }}" alt="{{ obj1.title }}">
-                                    </div>
-                                </div>
-                            {% endif %}
-                            <input id="id_image" class="file-input" type="file" name="image" accept="image/*">
-                        </div>
-
-                        <div class="form-actions">
-                            <div class="action-group">
-                                <a href="{% url 'displaymulti' %}" class="btn-secondary">Back to Library</a>
-                                <a href="{% url 'display' obj1.id %}" class="edit-link">Open Showcase</a>
-                            </div>
-                            <button type="submit" class="btn-primary">Save Changes</button>
-                        </div>
-                    </form>
-
-                    <div class="danger-zone">
-                        <div class="danger-copy">
-                            <strong>Remove this entry</strong>
-                            <span>Permanently delete this media record from your library.</span>
-                        </div>
-                        <form method="post" action="{% url 'deletemedia' obj1.id %}" class="inline-action-form" onsubmit="return confirm('Delete this media item permanently?');">
-                            {% csrf_token %}
-                            <button type="submit" class="delete-btn">Delete Media</button>
-                        </form>
-                    </div>
-                </div>
-            </section>
-        {% else %}
-            <section class="empty-state">
-                <h2>Cannot Update Missing Media</h2>
-                <p>No media item exists for this ID. Return to the library or upload a new item.</p>
-                <div class="action-group center-actions">
-                    <a href="{% url 'displaymulti' %}" class="btn-secondary">Back to Library</a>
-                    <a href="{% url 'upload' %}" class="btn-primary">Upload New Media</a>
-                </div>
-            </section>
-        {% endif %}
-    </main>
-</body>
-</html>
+        </section>
+    {% endif %}
+{% endblock %}

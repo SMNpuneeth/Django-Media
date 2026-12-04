@@ -1,120 +1,87 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bubblegum Media Studio — Upload Media</title>
-    <link rel="stylesheet" href="{% static 'css/body.css' %}">
-</head>
-<body>
-    <input type="checkbox" id="theme-toggle" class="theme-toggle-input" aria-label="Toggle dark theme">
+{% extends 'index.html' %}
 
-    <div class="bg-blobs" aria-hidden="true">
-        <span class="blob blob-1"></span>
-        <span class="blob blob-2"></span>
-        <span class="blob blob-3"></span>
-    </div>
+{% block title %}Bubblegum Media Studio — Upload Media{% endblock %}
 
-    <header class="site-header">
-        <a href="{% url 'displaymulti' %}" class="brand">
-            <span class="brand-mark" aria-hidden="true">
-                <span></span><span></span><span></span>
-            </span>
-            <span>Bubblegum Media Studio</span>
-        </a>
-        <nav class="nav-actions" aria-label="Primary navigation">
-            <a href="{% url 'upload' %}" class="nav-link active">Upload Media</a>
-            <a href="{% url 'displaymulti' %}" class="nav-link">Media Library</a>
-            <label for="theme-toggle" class="theme-switch" title="Switch Bubblegum Light / Dark theme">
-                <span class="mode-light">Dark Mode</span>
-                <span class="mode-dark">Light Mode</span>
-            </label>
-        </nav>
-    </header>
+{% block content %}
+    <section class="hero-banner">
+        <span class="hero-eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Creator Upload Studio
+        </span>
+        <h1 class="hero-title">Publish Title, Audio, Video &amp; Artwork</h1>
+        <p class="hero-subtitle">
+            Add a memorable title and upload your cover image, audio track, and video clip in one place. Everything is saved directly to your media library for instant playback.
+        </p>
+        <div class="feature-pills">
+            <span class="feature-pill pill-butter">Title</span>
+            <span class="feature-pill pill-mint">Image Artwork</span>
+            <span class="feature-pill pill-pink">Audio Track</span>
+            <span class="feature-pill pill-coral">Video Stream</span>
+        </div>
+    </section>
 
-    <main class="page-container">
-        <section class="hero-banner">
-            <span class="hero-eyebrow">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                Creator Upload Studio
-            </span>
-            <h1 class="hero-title">Publish Title, Audio, Video &amp; Artwork</h1>
-            <p class="hero-subtitle">
-                Add a memorable title and upload your cover image, audio track, and video clip in one place. Everything is saved directly to your media library for instant playback.
-            </p>
-            <div class="feature-pills">
-                <span class="feature-pill pill-butter">Title</span>
-                <span class="feature-pill pill-mint">Image Artwork</span>
-                <span class="feature-pill pill-pink">Audio Track</span>
-                <span class="feature-pill pill-coral">Video Stream</span>
+    {% if messages %}
+        <div class="messages-stack">
+            {% for message in messages %}
+                <div class="alert-banner {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <section class="upload-layout">
+        <div class="upload-card">
+            <div class="upload-card-head">
+                <div>
+                    <h2>New Media Entry</h2>
+                    <p>Fill in the title and select any combination of image, audio, or video files below.</p>
+                </div>
+                <span class="field-tag">POST / Multipart Form</span>
             </div>
-        </section>
 
-        {% if messages %}
-            <div class="messages-stack">
-                {% for message in messages %}
-                    <div class="alert-banner {{ message.tags }}">{{ message }}</div>
-                {% endfor %}
-            </div>
-        {% endif %}
+            <form method="post" enctype="multipart/form-data" class="upload-form">
+                {% csrf_token %}
 
-        <section class="upload-layout">
-            <div class="upload-card">
-                <div class="upload-card-head">
-                    <div>
-                        <h2>New Media Entry</h2>
-                        <p>Fill in the title and select any combination of image, audio, or video files below.</p>
+                <div class="field-card field-full">
+                    <div class="field-top">
+                        <label for="id_title" class="field-label">Media Title</label>
+                        <span class="field-tag">Title</span>
                     </div>
-                    <span class="field-tag">POST / Multipart Form</span>
+                    <p class="field-hint">Give your track, video, or artwork a clear name so visitors recognize it right away.</p>
+                    <input id="id_title" class="text-input" type="text" name="title" placeholder="e.g. Sunset Synthwave Session" required>
                 </div>
 
-                <form method="post" enctype="multipart/form-data" class="upload-form">
-                    {% csrf_token %}
-
-                    <div class="field-card field-full">
-                        <div class="field-top">
-                            <label for="id_title" class="field-label">Media Title</label>
-                            <span class="field-tag">Title</span>
-                        </div>
-                        <p class="field-hint">Give your track, video, or artwork a clear name so visitors recognize it right away.</p>
-                        <input id="id_title" class="text-input" type="text" name="title" placeholder="e.g. Sunset Synthwave Session" required>
+                <div class="field-card">
+                    <div class="field-top">
+                        <label for="id_audio" class="field-label">Audio File</label>
+                        <span class="field-tag tag-audio">Audio</span>
                     </div>
+                    <p class="field-hint">Upload a song, podcast, or voice clip (MP3, MPEG, WAV).</p>
+                    <input id="id_audio" class="file-input" type="file" name="audio" accept="audio/*">
+                </div>
 
-                    <div class="field-card">
-                        <div class="field-top">
-                            <label for="id_audio" class="field-label">Audio File</label>
-                            <span class="field-tag tag-audio">Audio</span>
-                        </div>
-                        <p class="field-hint">Upload a song, podcast, or voice clip (MP3, MPEG, WAV).</p>
-                        <input id="id_audio" class="file-input" type="file" name="audio" accept="audio/*">
+                <div class="field-card">
+                    <div class="field-top">
+                        <label for="id_video" class="field-label">Video File</label>
+                        <span class="field-tag tag-video">Video</span>
                     </div>
+                    <p class="field-hint">Upload a music video, clip, or recording (MP4, MKV, WEBM).</p>
+                    <input id="id_video" class="file-input" type="file" name="video" accept="video/*,.mkv">
+                </div>
 
-                    <div class="field-card">
-                        <div class="field-top">
-                            <label for="id_video" class="field-label">Video File</label>
-                            <span class="field-tag tag-video">Video</span>
-                        </div>
-                        <p class="field-hint">Upload a music video, clip, or recording (MP4, MKV, WEBM).</p>
-                        <input id="id_video" class="file-input" type="file" name="video" accept="video/*,.mkv">
+                <div class="field-card field-full">
+                    <div class="field-top">
+                        <label for="id_image" class="field-label">Cover Image / Thumbnail</label>
+                        <span class="field-tag tag-image">Image</span>
                     </div>
+                    <p class="field-hint">Choose an artwork thumbnail or photo to display alongside your media (PNG, JPG, WEBP).</p>
+                    <input id="id_image" class="file-input" type="file" name="image" accept="image/*">
+                </div>
 
-                    <div class="field-card field-full">
-                        <div class="field-top">
-                            <label for="id_image" class="field-label">Cover Image / Thumbnail</label>
-                            <span class="field-tag tag-image">Image</span>
-                        </div>
-                        <p class="field-hint">Choose an artwork thumbnail or photo to display alongside your media (PNG, JPG, WEBP).</p>
-                        <input id="id_image" class="file-input" type="file" name="image" accept="image/*">
-                    </div>
-
-                    <div class="form-actions">
-                        <a href="{% url 'displaymulti' %}" class="btn-secondary">Browse All Media</a>
-                        <button type="submit" class="btn-primary">Upload Media Now</button>
-                    </div>
-                </form>
-            </div>
-        </section>
-    </main>
-</body>
-</html>
+                <div class="form-actions">
+                    <a href="{% url 'displaymulti' %}" class="btn-secondary">Browse All Media</a>
+                    <button type="submit" class="btn-primary">Upload Media Now</button>
+                </div>
+            </form>
+        </div>
+    </section>
+{% endblock %}
