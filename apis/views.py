@@ -34,3 +34,36 @@ def displaymulti(request):
     if not has_items:
         messages.error(request, 'No media items were found.')
     return render(request, 'displaymulti.html', {'obj1': obj})
+
+def deletemedia(request, id):
+    try:
+        obj = youtube.objects.get(id=id)
+        obj.delete()
+        messages.success(request, 'Media item deleted successfully.')
+    except youtube.DoesNotExist:
+        messages.error(request, 'The requested media item was not found.')
+    return render(request, 'displaymulti.html', {'obj1': youtube.objects.all()})
+
+def updatemedia(request, id):
+    try:
+        obj = youtube.objects.get(id=id)
+    except youtube.DoesNotExist:
+        messages.error(request, 'The requested media item was not found.')
+        return render(request, 'update.html', {'obj1': None}, status=404)
+
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        audio = request.FILES.get('audio')
+        video = request.FILES.get('video')
+        image = request.FILES.get('image')
+
+        obj.title = title
+        if audio:
+            obj.audio = audio
+        if video:
+            obj.video = video
+        if image:
+            obj.image = image
+        obj.save()
+        messages.success(request, 'Media item updated successfully.')
+    return render(request, 'update.html', {'obj1': obj})
